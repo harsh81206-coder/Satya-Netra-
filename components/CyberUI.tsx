@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { THEME_COLORS } from '../constants';
-import { ThemeMode, UserRole } from '../types';
-import { Lock, ShieldAlert, ShieldCheck, Shield, User, X } from 'lucide-react';
+import { ThemeMode, UserRole, EvidenceItem } from '../types';
+import { Lock, ShieldAlert, ShieldCheck, Shield, User, X, ChevronDown, ChevronUp, AlertCircle, CheckCircle, Activity, FileVideo, FileImage, Radio, Clock } from 'lucide-react';
 
 interface CyberProps {
   children?: React.ReactNode;
@@ -99,6 +99,296 @@ export const CyberButton: React.FC<CyberProps & { variant?: 'primary' | 'danger'
       )}
     </button>
   );
+};
+
+export const ExplainableVerdictCard: React.FC<{
+    verdict: 'REAL' | 'FAKE';
+    confidence: number;
+    factors: { face: number; temporal: number; artifact: number };
+    reason: string;
+    themeMode: ThemeMode;
+    isVisible?: boolean;
+}> = ({ verdict, confidence, factors, reason, themeMode, isVisible = true }) => {
+    const [isOpen, setIsOpen] = useState(false);
+    
+    if (!isVisible) return null;
+
+    const isFake = verdict === 'FAKE';
+    const statusColor = isFake ? 'text-red-500' : 'text-emerald-500';
+    const borderColor = isFake ? 'border-red-500/30' : 'border-emerald-500/30';
+    const bgColor = isFake ? 'bg-red-950/20' : 'bg-emerald-950/20';
+
+    return (
+        <div className={`w-full rounded border ${borderColor} ${bgColor} backdrop-blur-sm overflow-hidden transition-all duration-300 mt-4`}>
+            <button 
+                onClick={() => setIsOpen(!isOpen)}
+                className="w-full flex items-center justify-between p-3 hover:bg-white/5 transition-colors group"
+            >
+                <div className="flex items-center gap-3">
+                    {isFake ? <AlertCircle size={18} className="text-red-500 animate-pulse" /> : <CheckCircle size={18} className="text-emerald-500" />}
+                    <div className="text-left">
+                        <div className="text-[10px] text-gray-400 font-mono uppercase tracking-widest">AI VERDICT</div>
+                        <span className={`font-bold font-mono tracking-wider text-sm ${statusColor}`}>
+                            {verdict} ({confidence}%)
+                        </span>
+                    </div>
+                </div>
+                <div className="flex items-center gap-2 text-[10px] text-gray-400 font-mono uppercase group-hover:text-white transition-colors">
+                    <span>Why this verdict?</span>
+                    {isOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                </div>
+            </button>
+
+            <div className={`transition-all duration-300 ease-in-out ${isOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0 overflow-hidden'}`}>
+                <div className="p-4 pt-0 space-y-4">
+                    <div className="p-3 bg-black/40 rounded border border-white/5">
+                        <p className="text-xs text-gray-300 font-sans italic leading-relaxed">
+                            "{reason}"
+                        </p>
+                    </div>
+                    
+                    <div className="space-y-3">
+                        <div className="text-[10px] text-gray-500 font-mono uppercase tracking-widest border-b border-white/5 pb-1">Model Contribution</div>
+                        
+                        <div className="space-y-1">
+                            <div className="flex justify-between text-[10px] text-gray-400 font-mono">
+                                <span>Face Analysis</span>
+                                <span>{factors.face}%</span>
+                            </div>
+                            <div className="h-1.5 w-full bg-gray-800 rounded-full overflow-hidden">
+                                <div className="h-full bg-blue-500 rounded-full" style={{ width: `${factors.face}%` }}></div>
+                            </div>
+                        </div>
+
+                        <div className="space-y-1">
+                            <div className="flex justify-between text-[10px] text-gray-400 font-mono">
+                                <span>Temporal Consistency</span>
+                                <span>{factors.temporal}%</span>
+                            </div>
+                            <div className="h-1.5 w-full bg-gray-800 rounded-full overflow-hidden">
+                                <div className="h-full bg-purple-500 rounded-full" style={{ width: `${factors.temporal}%` }}></div>
+                            </div>
+                        </div>
+
+                        <div className="space-y-1">
+                            <div className="flex justify-between text-[10px] text-gray-400 font-mono">
+                                <span>Artifact Detection</span>
+                                <span>{factors.artifact}%</span>
+                            </div>
+                            <div className="h-1.5 w-full bg-gray-800 rounded-full overflow-hidden">
+                                <div className="h-full bg-orange-500 rounded-full" style={{ width: `${factors.artifact}%` }}></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export const ThreatRiskMeter: React.FC<{
+    score: number; // 0-100
+    size?: 'sm' | 'md' | 'lg';
+    role: UserRole;
+    variant?: 'gauge' | 'pill';
+    showLabel?: boolean;
+}> = ({ score, size = 'md', role, variant = 'gauge', showLabel = true }) => {
+    // RBAC: Cap visual representation for Public
+    const isPublic = role === UserRole.PUBLIC;
+    const effectiveScore = isPublic ? Math.min(score, 45) : score; // Cap at medium
+
+    let level = 'LOW';
+    let colorClass = 'text-neon-green';
+    let bgClass = 'bg-neon-green';
+    let actionHint = 'Monitoring';
+
+    if (effectiveScore > 85) {
+        level = 'CRITICAL';
+        colorClass = 'text-red-500';
+        bgClass = 'bg-red-500';
+        actionHint = 'IMMEDIATE ACTION';
+    } else if (effectiveScore > 60) {
+        level = 'HIGH';
+        colorClass = 'text-orange-500';
+        bgClass = 'bg-orange-500';
+        actionHint = 'Action Recommended';
+    } else if (effectiveScore > 30) {
+        level = 'MEDIUM';
+        colorClass = 'text-yellow-400';
+        bgClass = 'bg-yellow-400';
+        actionHint = 'Review Required';
+    }
+
+    // Adjust for public visibility on labels
+    if (isPublic && score > 45) {
+        // Even if capped score is medium, real score might be high. 
+        // We already capped score, so levels are consistent with capped score.
+        actionHint = 'Limited Access';
+    }
+
+    // PILL VARIANT (Compact)
+    if (variant === 'pill') {
+        return (
+             <div className={`flex items-center gap-2 ${size === 'sm' ? 'text-[10px]' : 'text-xs'} font-mono uppercase tracking-wider`}>
+                 <div className={`h-2 w-2 rounded-full ${bgClass} ${level === 'CRITICAL' ? 'animate-pulse' : ''}`}></div>
+                 <span className={`${colorClass} font-bold`}>{level}</span>
+                 {showLabel && !isPublic && level === 'CRITICAL' && <span className="hidden sm:inline text-gray-500">| {actionHint}</span>}
+             </div>
+        );
+    }
+
+    // GAUGE VARIANT
+    const radius = 40;
+    const circumference = 2 * Math.PI * radius;
+    const offset = circumference - (effectiveScore / 100) * circumference;
+
+    return (
+        <div className="flex flex-col items-center justify-center relative">
+            <div className="relative">
+                {/* SVG Gauge */}
+                <svg className="transform -rotate-90" width="100" height="100">
+                    <circle cx="50" cy="50" r={radius} stroke="rgba(255,255,255,0.1)" strokeWidth="8" fill="transparent" />
+                    <circle 
+                        cx="50" 
+                        cy="50" 
+                        r={radius} 
+                        stroke="currentColor" 
+                        strokeWidth="8" 
+                        fill="transparent" 
+                        strokeDasharray={circumference} 
+                        strokeDashoffset={offset}
+                        className={`${colorClass} transition-all duration-1000 ease-out`}
+                    />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    <span className={`text-2xl font-bold ${colorClass}`}>{effectiveScore}%</span>
+                </div>
+            </div>
+            
+            <div className="text-center mt-2">
+                <div className={`font-bold font-mono tracking-widest ${colorClass} ${level === 'CRITICAL' || level === 'HIGH' ? 'animate-pulse' : ''}`}>
+                    {level}
+                </div>
+                {!isPublic && (
+                    <div className="text-[10px] text-gray-400 font-mono uppercase mt-1 px-2 py-0.5 rounded border border-white/10 bg-black/40">
+                        {actionHint}
+                    </div>
+                )}
+            </div>
+            
+            {/* Glow effect for Critical */}
+            {level === 'CRITICAL' && !isPublic && (
+                 <div className="absolute inset-0 bg-red-500/10 blur-xl rounded-full animate-pulse pointer-events-none"></div>
+            )}
+        </div>
+    );
+};
+
+export const EvidenceTimeline: React.FC<{ items: EvidenceItem[]; themeMode: ThemeMode }> = ({ items, themeMode }) => {
+    const [expandedId, setExpandedId] = useState<string | null>(null);
+    const colors = THEME_COLORS[themeMode];
+
+    return (
+        <div className="relative pl-6 space-y-8 before:absolute before:left-[11px] before:top-2 before:bottom-0 before:w-[2px] before:bg-white/10">
+            {items.map((item) => {
+                const isExpanded = expandedId === item.id;
+                const isFake = item.verdict === 'FAKE';
+                const statusColor = isFake ? 'text-red-500' : 'text-emerald-500';
+                
+                let Icon = FileImage;
+                if(item.mediaType === 'VIDEO') Icon = FileVideo;
+                if(item.mediaType === 'STREAM') Icon = Radio;
+
+                return (
+                    <div key={item.id} className="relative group">
+                        {/* Timeline Dot */}
+                        <div className={`absolute -left-[22px] top-1 w-4 h-4 rounded-full border-2 bg-black z-10 transition-colors duration-300
+                            ${isFake ? 'border-red-500 group-hover:bg-red-500' : 'border-emerald-500 group-hover:bg-emerald-500'}
+                            ${isExpanded ? (isFake ? 'bg-red-500 shadow-[0_0_10px_red]' : 'bg-emerald-500 shadow-[0_0_10px_#00FF9C]') : ''}
+                        `}></div>
+
+                        <div 
+                            className={`glass-panel rounded transition-all duration-300 cursor-pointer overflow-hidden border
+                                ${isExpanded ? 'border-white/20 bg-white/5' : 'border-transparent bg-transparent hover:bg-white/5 hover:border-white/10'}
+                            `}
+                            onClick={() => setExpandedId(isExpanded ? null : item.id)}
+                        >
+                            {/* Summary Header */}
+                            <div className="flex flex-col md:flex-row gap-4 p-4">
+                                <div className="flex items-center gap-3 md:w-48 shrink-0">
+                                    <div className="text-gray-500">
+                                        <div className="font-mono text-sm text-white">{item.timestamp}</div>
+                                        <div className="text-[10px] font-mono">{item.date}</div>
+                                    </div>
+                                    <div className={`p-2 rounded bg-white/5 text-gray-400`}>
+                                        <Icon size={16} />
+                                    </div>
+                                </div>
+
+                                <div className="flex-1 flex justify-between items-center">
+                                    <div>
+                                        <div className="flex items-center gap-2 mb-1">
+                                            <span className={`text-sm font-bold tracking-widest ${statusColor}`}>{item.verdict}</span>
+                                            {item.riskLevel === 'CRITICAL' && <span className="text-[10px] bg-red-500/20 text-red-500 px-1 rounded font-bold animate-pulse">CRITICAL</span>}
+                                        </div>
+                                        <div className="text-xs text-gray-400 font-mono">ID: {item.id}</div>
+                                    </div>
+                                    <div className="text-gray-500">
+                                        {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Expanded Details */}
+                            <div className={`grid grid-cols-1 md:grid-cols-3 gap-6 px-4 overflow-hidden transition-all duration-300 ${isExpanded ? 'max-h-96 pb-4 opacity-100' : 'max-h-0 pb-0 opacity-0'}`}>
+                                {/* Snapshot */}
+                                <div className="md:col-span-1 aspect-video bg-black rounded border border-white/10 relative overflow-hidden group/img">
+                                    {item.snapshotUrl ? (
+                                        <img src={item.snapshotUrl} alt="Evidence" className="w-full h-full object-cover opacity-60 group-hover/img:opacity-100 transition-opacity" />
+                                    ) : (
+                                        <div className="flex items-center justify-center h-full text-xs text-gray-600 font-mono">NO PREVIEW</div>
+                                    )}
+                                    <div className="absolute top-2 left-2 bg-black/60 px-2 py-0.5 rounded text-[10px] text-white font-mono border border-white/10">CONF: {item.confidence}%</div>
+                                </div>
+
+                                {/* Data */}
+                                <div className="md:col-span-2 space-y-4 font-mono text-xs">
+                                    <div>
+                                        <div className="text-gray-500 uppercase tracking-widest mb-1 text-[10px]">Analysis Summary</div>
+                                        <p className="text-gray-300 leading-relaxed border-l-2 border-white/10 pl-3">
+                                            {item.summary}
+                                        </p>
+                                    </div>
+                                    
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <div className="text-gray-500 uppercase tracking-widest mb-1 text-[10px]">Detected By</div>
+                                            <div className="text-emerald-400">{item.detectedBy}</div>
+                                        </div>
+                                        <div>
+                                             <div className="text-gray-500 uppercase tracking-widest mb-1 text-[10px]">Chain of Custody</div>
+                                             <div className="text-gray-400 flex items-center gap-1">
+                                                <Lock size={10} /> Encrypted (SHA-256)
+                                             </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex gap-2 mt-2">
+                                        <button className="flex-1 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded text-center transition-colors">
+                                            DOWNLOAD LOG
+                                        </button>
+                                        <button className="flex-1 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded text-center transition-colors text-red-400 hover:text-red-300">
+                                            ESCALATE
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            })}
+        </div>
+    );
 };
 
 export const StatMetric: React.FC<{ label: string; value: string | number; themeMode: ThemeMode; subtext?: string; trend?: 'up' | 'down' | 'neutral' }> = ({

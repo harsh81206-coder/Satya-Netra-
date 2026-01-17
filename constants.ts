@@ -1,4 +1,5 @@
-import { Alert, DetectionLog } from './types';
+
+import { Alert, DetectionLog, EvidenceItem } from './types';
 
 export const MOCK_ALERTS: Alert[] = [
   { id: '1', timestamp: '10:42:05', severity: 'CRITICAL', message: 'Deepfake signature match in Stream A (Confidence 98%)', location: 'Server US-East', status: 'NEW' },
@@ -14,6 +15,56 @@ export const MOCK_LOGS: DetectionLog[] = [
   { id: '103', timestamp: '10:35:12', type: 'DEEPFAKE_AUDIO', confidence: 91.0, source: 'Media Analysis' },
   { id: '104', timestamp: '10:30:22', type: 'FACE_SWAP', confidence: 64.5, source: 'Cam-02 (Street)' },
   { id: '105', timestamp: '10:28:10', type: 'DEEPFAKE_VIDEO', confidence: 99.1, source: 'Cam-01 (Lobby)' },
+];
+
+export const MOCK_EVIDENCE: EvidenceItem[] = [
+    {
+        id: 'EV-2023-001',
+        timestamp: '14:30:22',
+        date: '2023-10-24',
+        mediaType: 'VIDEO',
+        verdict: 'FAKE',
+        riskLevel: 'CRITICAL',
+        confidence: 99.1,
+        summary: 'Targeted face swap detected on political figure. Source traced to external IP.',
+        detectedBy: 'AUTO_SENTINEL_V4',
+        snapshotUrl: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=1000&auto=format&fit=crop'
+    },
+    {
+        id: 'EV-2023-002',
+        timestamp: '12:15:00',
+        date: '2023-10-24',
+        mediaType: 'STREAM',
+        verdict: 'FAKE',
+        riskLevel: 'HIGH',
+        confidence: 88.5,
+        summary: 'Audio splice anomaly in live broadcast feed. Spectral inconsistencies found.',
+        detectedBy: 'OPERATOR_JDOE',
+        snapshotUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=1000&auto=format&fit=crop'
+    },
+    {
+        id: 'EV-2023-003',
+        timestamp: '09:45:11',
+        date: '2023-10-23',
+        mediaType: 'IMAGE',
+        verdict: 'REAL',
+        riskLevel: 'LOW',
+        confidence: 96.0,
+        summary: 'Routine verification of ID submission. No artifacts detected.',
+        detectedBy: 'AUTO_VERIFY',
+        snapshotUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=1000&auto=format&fit=crop'
+    },
+    {
+        id: 'EV-2023-004',
+        timestamp: '08:20:45',
+        date: '2023-10-23',
+        mediaType: 'VIDEO',
+        verdict: 'FAKE',
+        riskLevel: 'MEDIUM',
+        confidence: 72.3,
+        summary: 'Possible lip-sync mismatch detected. Flagged for manual review.',
+        detectedBy: 'AUTO_SENTINEL_V3',
+    }
 ];
 
 export const CHART_DATA_ACCURACY = [

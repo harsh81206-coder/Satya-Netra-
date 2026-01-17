@@ -1,3 +1,4 @@
+
 export enum UserRole {
   PUBLIC = 'PUBLIC',
   ANALYST = 'ANALYST',
@@ -15,7 +16,8 @@ export enum Page {
   ALERTS = 'ALERTS',
   ANALYTICS = 'ANALYTICS',
   SETTINGS = 'SETTINGS',
-  ABOUT = 'ABOUT'
+  ABOUT = 'ABOUT',
+  EVIDENCE_VAULT = 'EVIDENCE_VAULT'
 }
 
 export enum ThemeMode {
@@ -39,4 +41,17 @@ export interface DetectionLog {
   type: 'DEEPFAKE_AUDIO' | 'DEEPFAKE_VIDEO' | 'FACE_SWAP';
   confidence: number;
   source: string;
+}
+
+export interface EvidenceItem {
+    id: string;
+    timestamp: string;
+    date: string;
+    mediaType: 'IMAGE' | 'VIDEO' | 'STREAM';
+    verdict: 'REAL' | 'FAKE';
+    riskLevel: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+    confidence: number;
+    summary: string;
+    detectedBy: string;
+    snapshotUrl?: string;
 }

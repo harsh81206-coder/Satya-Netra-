@@ -4,15 +4,15 @@ import {
   BarChart2, Settings, User, Menu, X, LogOut, 
   Lock, Cpu, Upload, Search, Info, Camera, 
   Terminal, Globe, Zap, Server, Wifi, FileWarning,
-  AlertOctagon
+  AlertOctagon, Archive
 } from 'lucide-react';
 import { 
   Page, UserRole, ThemeMode, Alert as AlertType
 } from './types';
 import { 
-  MOCK_ALERTS, MOCK_LOGS, CHART_DATA_ACCURACY, CHART_DATA_THREATS, MOCK_CAMERAS, MOCK_MODELS, THEME_COLORS 
+  MOCK_ALERTS, MOCK_LOGS, CHART_DATA_ACCURACY, CHART_DATA_THREATS, MOCK_CAMERAS, MOCK_MODELS, THEME_COLORS, MOCK_EVIDENCE 
 } from './constants';
-import { CyberButton, CyberCard, StatMetric, ScanLine, CyberBadge, CyberProgressBar, TerminalLog, RoleBadge, DraggableCameraPreview } from './components/CyberUI';
+import { CyberButton, CyberCard, StatMetric, ScanLine, CyberBadge, CyberProgressBar, TerminalLog, RoleBadge, DraggableCameraPreview, ExplainableVerdictCard, ThreatRiskMeter, EvidenceTimeline } from './components/CyberUI';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, Legend } from 'recharts';
 
 // --- Configuration ---
@@ -20,9 +20,19 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 // Define which pages are accessible by which role
 const ROLE_ACCESS: Record<UserRole, Page[]> = {
   [UserRole.PUBLIC]: [Page.DASHBOARD, Page.MEDIA_UPLOAD, Page.ABOUT], // Limited Dashboard
-  [UserRole.ANALYST]: [Page.DASHBOARD, Page.MEDIA_UPLOAD, Page.AI_INSIGHTS, Page.ANALYTICS, Page.LIVE_STREAM, Page.ABOUT],
-  [UserRole.OPERATOR]: [Page.DASHBOARD, Page.LIVE_STREAM, Page.ALERTS, Page.MEDIA_UPLOAD, Page.ABOUT],
-  [UserRole.ADMIN]: [Page.DASHBOARD, Page.LIVE_STREAM, Page.MEDIA_UPLOAD, Page.AI_INSIGHTS, Page.ALERTS, Page.ANALYTICS, Page.SETTINGS, Page.ABOUT]
+  [UserRole.ANALYST]: [Page.DASHBOARD, Page.MEDIA_UPLOAD, Page.AI_INSIGHTS, Page.ANALYTICS, Page.LIVE_STREAM, Page.ABOUT, Page.EVIDENCE_VAULT],
+  [UserRole.OPERATOR]: [Page.DASHBOARD, Page.LIVE_STREAM, Page.ALERTS, Page.MEDIA_UPLOAD, Page.ABOUT, Page.EVIDENCE_VAULT],
+  [UserRole.ADMIN]: [Page.DASHBOARD, Page.LIVE_STREAM, Page.MEDIA_UPLOAD, Page.AI_INSIGHTS, Page.ALERTS, Page.ANALYTICS, Page.SETTINGS, Page.ABOUT, Page.EVIDENCE_VAULT]
+};
+
+// Helper to map severity to risk score for demo
+const getSeverityScore = (severity: string) => {
+    switch(severity) {
+        case 'CRITICAL': return 90;
+        case 'WARNING': return 50;
+        case 'INFO': return 20;
+        default: return 0;
+    }
 };
 
 // --- Sub-Components (Pages) ---
@@ -158,6 +168,9 @@ function App() {
 
   const NavItem = ({ page, icon: Icon, label }: { page: Page; icon: any; label: string }) => {
     const accessible = hasAccess(page);
+    // Don't even show if user is public and item is Evidence Vault, etc.
+    if (page === Page.EVIDENCE_VAULT && userRole === UserRole.PUBLIC) return null;
+
     return (
         <button
         onClick={() => {
@@ -214,11 +227,9 @@ function App() {
                        <span className="font-mono text-xl">OPERATIONAL</span>
                    </div>
               </CyberCard>
-              <CyberCard themeMode={themeMode} title="GLOBAL THREAT LEVEL">
-                   <div className="flex items-center gap-4">
-                       <AlertTriangle className="text-amber-500" />
-                       <span className="font-mono text-xl text-amber-500">MODERATE</span>
-                   </div>
+              <CyberCard themeMode={themeMode} title="GLOBAL THREAT LEVEL" className="flex items-center justify-center">
+                   {/* RBAC: Public sees limited gauge */}
+                   <ThreatRiskMeter score={88} role={userRole!} />
               </CyberCard>
           </div>
       </div>
@@ -241,6 +252,11 @@ function App() {
                 <CyberBadge label="FIREWALL: ON" status="active" />
             </div>
          </div>
+      </CyberCard>
+      
+      {/* NEW: Threat Assessment Card */}
+      <CyberCard themeMode={themeMode} title="THREAT ASSESSMENT" className="lg:col-span-1 flex items-center justify-center">
+            <ThreatRiskMeter score={92} role={userRole!} />
       </CyberCard>
 
       <CyberCard themeMode={themeMode} title="GLOBAL THREAT MAP" className="lg:col-span-2 min-h-[300px] flex items-center justify-center relative p-0 overflow-hidden">
@@ -267,7 +283,7 @@ function App() {
       </CyberCard>
 
       {/* Middle Charts */}
-      <CyberCard themeMode={themeMode} title="DETECTION CONFIDENCE" className="lg:col-span-2 h-[350px]">
+      <CyberCard themeMode={themeMode} title="DETECTION CONFIDENCE" className="lg:col-span-1 h-[350px]">
          <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={CHART_DATA_ACCURACY}>
                 <defs>
@@ -301,10 +317,8 @@ function App() {
                              <div className="text-[10px] text-gray-500">{alert.location} • {alert.timestamp}</div>
                          </div>
                      </div>
-                     <CyberBadge 
-                        label={alert.status} 
-                        status={alert.status === 'NEW' ? 'critical' : alert.status === 'ACKNOWLEDGED' ? 'warning' : 'neutral'} 
-                     />
+                     {/* Updated to use Risk Meter Pill */}
+                     <ThreatRiskMeter score={getSeverityScore(alert.severity)} role={userRole!} variant="pill" showLabel={false} />
                  </div>
              ))}
          </div>
@@ -327,6 +341,26 @@ function App() {
   // --- VIEW: LIVE STREAM ---
   const LiveStreamView = () => (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 h-full relative">
+        {/* Stream Header for Threat Level */}
+        <div className="lg:col-span-4 bg-black/40 border border-white/5 p-4 flex justify-between items-center rounded backdrop-blur">
+            <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse"></div>
+                    <span className="font-bold text-white tracking-widest">LIVE SURVEILLANCE FEED</span>
+                </div>
+                <div className="h-6 w-[1px] bg-white/10"></div>
+                <div className="text-xs text-gray-400 font-mono">
+                    ACTIVE STREAMS: 4/4 | BANDWIDTH: 450Mbps
+                </div>
+            </div>
+            
+            {/* Added Threat Meter to Header */}
+            <div className="flex items-center gap-4">
+                 <span className="text-xs font-mono text-gray-500 uppercase">Sector Threat Assessment</span>
+                 <ThreatRiskMeter score={89} role={userRole!} variant="pill" />
+            </div>
+        </div>
+
         {/* Main Feed Area */}
         <div className="lg:col-span-3 flex flex-col gap-6">
             <div className="grid grid-cols-2 gap-4 h-[600px]">
@@ -388,6 +422,15 @@ function App() {
                 </div>
              </CyberCard>
 
+             <ExplainableVerdictCard 
+                themeMode={themeMode}
+                verdict="FAKE"
+                confidence={98.2}
+                reason="Inconsistent blinking patterns and facial texture artifacts detected across multiple frames."
+                factors={{ face: 85, temporal: 92, artifact: 10 }}
+                isVisible={userRole !== UserRole.PUBLIC}
+             />
+
              <CyberCard themeMode={themeMode} title="DETECTION FEED" className="flex-1">
                 <div className="space-y-3 overflow-y-auto max-h-[300px] pr-1 custom-scrollbar">
                     {MOCK_LOGS.map((log, i) => (
@@ -413,6 +456,52 @@ function App() {
             <DraggableCameraPreview themeMode={themeMode} onClose={() => setShowOpCam(false)} />
         )}
     </div>
+  );
+
+  // --- VIEW: EVIDENCE VAULT ---
+  const EvidenceVaultView = () => (
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 h-full">
+          <CyberCard themeMode={themeMode} title="EVIDENCE VAULT" className="lg:col-span-3">
+              <div className="flex justify-between items-center mb-6">
+                  <div className="text-gray-400 text-sm font-mono">
+                      ARCHIVE: ENCRYPTED // RETENTION: 90 DAYS
+                  </div>
+                  <div className="flex gap-2">
+                       <CyberButton themeMode={themeMode} variant="outline" className="text-xs">FILTER: FAKE</CyberButton>
+                       <CyberButton themeMode={themeMode} variant="outline" className="text-xs">EXPORT CSV</CyberButton>
+                  </div>
+              </div>
+              
+              <div className="overflow-y-auto max-h-[calc(100vh-300px)] pr-4 custom-scrollbar">
+                  <EvidenceTimeline items={MOCK_EVIDENCE} themeMode={themeMode} />
+              </div>
+          </CyberCard>
+
+          <div className="flex flex-col gap-6">
+              <CyberCard themeMode={themeMode} title="CHAIN OF CUSTODY">
+                   <div className="space-y-4">
+                       <div className="p-3 bg-white/5 border border-white/10 rounded">
+                           <div className="text-[10px] text-gray-500 uppercase tracking-widest mb-1">Digital Signature</div>
+                           <div className="text-xs font-mono text-emerald-400 break-all">
+                               0x7f8a9b2c3d4e5f6g7h8i9j0k1l2m3n4o
+                           </div>
+                       </div>
+                       <div className="flex items-center gap-2 text-xs text-gray-400">
+                           <Lock size={14} className="text-emerald-500" />
+                           Immutable Ledger Active
+                       </div>
+                   </div>
+              </CyberCard>
+
+              <CyberCard themeMode={themeMode} title="VAULT STATS">
+                   <div className="space-y-4">
+                       <StatMetric themeMode={themeMode} label="Total Artifacts" value="1,024" />
+                       <StatMetric themeMode={themeMode} label="Flagged High Risk" value="42" trend="up" />
+                       <CyberProgressBar value={76} max={100} themeMode={themeMode} label="Storage Used" />
+                   </div>
+              </CyberCard>
+          </div>
+      </div>
   );
 
   // --- VIEW: MEDIA ANALYSIS ---
@@ -489,6 +578,16 @@ function App() {
                       <div className="text-2xl font-bold text-white">45ms</div>
                   </div>
               </div>
+
+              <ExplainableVerdictCard 
+                themeMode={themeMode}
+                verdict="FAKE"
+                confidence={98.2}
+                reason="Lip movements do not synchronize with audio phonemes. Spectrum analysis indicates synthetic voice generation."
+                factors={{ face: 60, temporal: 45, artifact: 95 }}
+                isVisible={!isPublic}
+              />
+
               <div className="mt-4 flex justify-end gap-3">
                   <CyberButton themeMode={themeMode} variant="outline">EXPORT REPORT</CyberButton>
                   <CyberButton themeMode={themeMode} variant="danger">FLAG AS THREAT</CyberButton>
@@ -684,7 +783,10 @@ function App() {
                       {MOCK_ALERTS.map((alert) => (
                           <tr key={alert.id} className="hover:bg-white/5 transition-colors group">
                               <td className="p-3"><CyberBadge label={alert.status} status={alert.status === 'NEW' ? 'critical' : alert.status === 'ACKNOWLEDGED' ? 'warning' : 'neutral'} /></td>
-                              <td className="p-3 font-bold text-xs">{alert.severity}</td>
+                              <td className="p-3">
+                                  {/* Replaced Text with Compact Meter */}
+                                  <ThreatRiskMeter score={getSeverityScore(alert.severity)} role={userRole!} variant="pill" showLabel={true} />
+                              </td>
                               <td className="p-3 text-white">{alert.message}</td>
                               <td className="p-3 text-gray-400 font-mono text-xs">{alert.location}</td>
                               <td className="p-3 text-gray-500 font-mono text-xs">{alert.timestamp}</td>
@@ -749,6 +851,7 @@ function App() {
             <div className="mb-6">
                 {isSidebarOpen && <h3 className="text-xs text-gray-600 font-mono px-4 mb-2 tracking-widest">INTELLIGENCE</h3>}
                 <NavItem page={Page.MEDIA_UPLOAD} icon={Upload} label="MEDIA FORENSICS" />
+                <NavItem page={Page.EVIDENCE_VAULT} icon={Archive} label="EVIDENCE VAULT" />
                 <NavItem page={Page.AI_INSIGHTS} icon={Cpu} label="AI MODELS" />
                 <NavItem page={Page.ANALYTICS} icon={BarChart2} label="REPORTS" />
             </div>
@@ -802,10 +905,8 @@ function App() {
                      <Search size={14} className="text-gray-500 mr-2" />
                      <input type="text" placeholder="CMD_SEARCH..." className="bg-transparent border-none outline-none text-sm w-full text-gray-300 placeholder-gray-600 font-mono" />
                  </div>
-                 <div className="flex items-center gap-2 px-3 py-1 bg-red-900/20 border border-red-500/30 rounded text-xs text-red-400 font-mono animate-pulse cursor-pointer hover:bg-red-900/30">
-                     <Activity size={12} />
-                     THREAT LEVEL: HIGH
-                 </div>
+                 {/* Replaced Static Header Badge with Risk Meter Pill */}
+                 <ThreatRiskMeter score={89} role={userRole!} variant="pill" showLabel={true} />
             </div>
         </header>
 
@@ -815,6 +916,7 @@ function App() {
              {currentPage === Page.DASHBOARD && (userRole === UserRole.PUBLIC ? <PublicDashboard /> : <DashboardView />)}
              {currentPage === Page.LIVE_STREAM && hasAccess(Page.LIVE_STREAM) && <LiveStreamView />}
              {currentPage === Page.MEDIA_UPLOAD && hasAccess(Page.MEDIA_UPLOAD) && <MediaUploadView />}
+             {currentPage === Page.EVIDENCE_VAULT && hasAccess(Page.EVIDENCE_VAULT) && <EvidenceVaultView />}
              {currentPage === Page.AI_INSIGHTS && hasAccess(Page.AI_INSIGHTS) && <AIModelsView />}
              {currentPage === Page.ANALYTICS && hasAccess(Page.ANALYTICS) && <AnalyticsView />}
              {currentPage === Page.ALERTS && hasAccess(Page.ALERTS) && <AlertsView />}
